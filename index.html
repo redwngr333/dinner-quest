@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tavern Dinner Quest</title>
+<meta name="claude:search" content="A fantasy tabletop-themed dinner dice game for reflux-friendly weeknights, styled like a tavern quest board. Roll a D6 for protein, veggie, starch and flavor, see portions and estimated macros, and check off the grocery list it builds.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Crimson+Text:wght@400;600&display=swap">
+<style>
+:root{--bg:#3a2415;--card:#fbf3dc;--ink:#24170c;--mut:#4f3a22;--line:#8a6a37;--acc:#7a1616;--on:#fff6dc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Crimson Text",Georgia,serif;background-image:repeating-linear-gradient(90deg,#3a2415 0 46px,#2c1a0e 46px 49px)}
+h1,h2,.top,summary,button.p{font-family:"Cinzel",Georgia,serif}h1{text-align:center;color:var(--acc);letter-spacing:.03em}h1+p{text-align:center}
+main{max-width:640px;margin:auto;padding:16px}h1{font-size:1.5rem;margin:4px 0}h2{font-size:1.15rem;margin:24px 0 8px}
+p{margin:4px 0}.m{color:var(--mut);font-size:.85rem}
+button,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:42px;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;margin:14px 0;border:3px double var(--line);box-shadow:0 3px 10px rgba(0,0,0,.18)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.dice{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 6px}
+.die{text-align:left;display:flex;gap:8px;align-items:center}.die b{font-size:2rem;line-height:1;color:var(--on);background:var(--acc);border-radius:9px;min-width:44px;height:44px;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:inset 0 -3px 0 rgba(0,0,0,.3)}.die.spin b{animation:tumble .24s linear infinite}@keyframes tumble{50%{transform:rotate(180deg) scale(1.3)}}
+.die.land b{animation:land .35s ease-out}@keyframes land{0%{transform:scale(1.7)}}
+button:disabled{cursor:default;opacity:.7}.die small{display:block;color:var(--mut)}
+label{display:flex;gap:8px;align-items:center;padding:5px 0}input{width:20px;height:20px;accent-color:var(--acc)}
+.done{text-decoration:line-through;color:var(--mut)}details{margin:12px 0}li{margin:3px 0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+h1{font-size:clamp(1.35rem,6.6vw,1.9rem);text-shadow:0 0 14px rgba(255,197,49,.6)}
+main{padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+button,select{min-height:48px;touch-action:manipulation}button.p{background:linear-gradient(90deg,#ffc531,#ff7a3d);border:0;box-shadow:0 0 18px rgba(255,122,61,.55)}
+#all,#copy{width:100%;font-size:1.1rem}.die{min-width:0;min-height:68px;padding:8px;color:#fff;border:0}.die small{color:#fff;opacity:.9}.die span{min-width:0;overflow-wrap:anywhere;line-height:1.2}
+.die:nth-child(1){background:#b3123f}.die:nth-child(2){background:#0b6e45}.die:nth-child(3){background:#9a4a00}.die:nth-child(4){background:#2450c4}
+.die b{background:#fff6dc;color:#24104a;min-width:38px;height:40px}
+label{min-height:44px}textarea{width:100%;height:160px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+@media (max-width:340px){.dice{grid-template-columns:1fr}}
+main{background:#efe2bd;min-height:100vh;border-left:4px solid #8a6a37;border-right:4px solid #8a6a37}
+h1{color:var(--acc);text-shadow:none}
+button.p{background:var(--acc);color:var(--on);border:2px solid #c99a3b;box-shadow:0 2px 0 #3a0b0b}
+.die,.die:nth-child(n){background:#4a2c17;color:#fff6dc;border:2px solid #c99a3b}.die small{color:#f3d99a;opacity:1}.die b{background:#7a1616;color:#fff6dc}
+.m{font-size:.95rem}
+</style></head><body><main>
+<h1>⚔️ Tavern Dinner Quest 🐉</h1>
+<p class="m">Five nights, four dice, one gentle stomach. Each feast aims for 55g protein, 20g fat, 50g carbs.</p>
+<div class="bar">
+<button class="p" id="all">Begin the campaign</button>
+<label><input type="checkbox" id="norep"> No repeat proteins/veggies</label>
+</div>
+<p class="m" id="status" role="status">Unrolling your quest scroll…</p>
+<div id="days"></div>
+<h2>🎒 Adventurer's provisions</h2>
+<div class="bar"><span>Portions per dinner</span><select id="portions" aria-label="Portions per dinner"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+<button class="p" id="copy">Copy list for Reminders</button>
+<p class="m" id="copied" role="status">Then in Reminders: open your list, tap an empty line, and Paste.</p>
+<textarea id="manual" hidden readonly aria-label="Grocery list to copy"></textarea>
+<div class="card" id="list"></div>
+<details><summary>📜 Tome of die faces</summary><div id="faces"></div></details>
+<details><summary>🧪 Healer's advice (reflux tips)</summary><ul class="m">
+<li>Finish dinner 3 hours before lying down. If 55g feels heavy, save part for later in the day or move some protein to lunch.</li>
+<li>These recipes leave out tomato, citrus, vinegar, onion, garlic, chili and mint. Triggers vary, so drop anything that bothers you. Cabbage, broccoli and cauliflower can cause gas and bloating.</li>
+<li>Also worth pausing: coffee, alcohol, carbonation, chocolate and fried food.</li>
+<li>See a doctor for trouble swallowing, chest pain, vomiting, black stools, unplanned weight loss, or symptoms that persist after a couple of weeks. Chest pain that could be your heart is a 911 call.</li></ul></details>
+</main>
+<script>
+// name, amount, unit, item, protein, fat, carbs
+const M=new Date().getMonth();
+// seasonal veggie changes with the month (Minnesota)
+const SEASON=M>=2&&M<=4?["Seasonal: asparagus",7,"oz","Asparagus",4,0,8]:M>=5&&M<=7?["Seasonal: green beans",6,"oz","Green beans",3,0,11]:M>=8&&M<=10?["Seasonal: Brussels sprouts",6,"oz","Brussels sprouts",6,1,15]:["Seasonal: carrots",5,"oz","Carrots",1,0,14];
+const BASE={
+p:[["Chicken",7,"oz","Chicken breast",45,5,0],["Shrimp",8,"oz","Shrimp, peeled",45,2,2],["Pork tenderloin",7.5,"oz","Pork tenderloin",45,7,0],["Super-firm tofu",10,"oz","Super-firm tofu",45,17,8],["Lean beef",7,"oz","93% lean beef or trimmed sirloin",43,14,0],["Egg scramble",1,"serving","",52,12,5]],
+v:[["Salad greens",4,"oz","Salad greens",2,0,4],["Zucchini",8,"oz","Zucchini",3,1,7],["Cabbage",7,"oz","Cabbage",3,0,12],["Cauliflower",8,"oz","Cauliflower",4,1,11],["Broccoli",7,"oz","Broccoli",6,1,13],SEASON],
+s:[["Potatoes",8,"oz","Potatoes",5,0,40],["White rice",.25,"cup dry","White rice (dry)",3,0,36],["Pasta",2,"oz dry","Pasta (dry)",7,1,42],["Asian noodles or rice cakes",1,"portion (1.75 oz dry noodles or 3 oz rice cakes)","Asian noodles or plain rice cakes",3,0,42],["Bread",3,"oz","Bread",9,3,40],["Sweet potato",7,"oz","Sweet potatoes",3,0,40]],
+f:[["Mexican","olive oil",[["Ground cumin"],["Dried oregano"],["Fresh cilantro"]],0,0,0,"Cumin, oregano, cilantro. No chili or lime."],
+["Central American","olive oil",[["Achiote (annatto)"],["Ground cumin"],["Fresh cilantro"]],0,0,0,"Mild achiote and cumin, cilantro on top."],
+["Italian","olive oil",[["Fresh basil"],["Dried oregano"],["Parmesan"]],4,3,0,"Basil, oregano, 1 tbsp parmesan. No tomato sauce or garlic."],
+["Eastern European","olive oil",[["Fresh dill"],["Fresh parsley"],["Caraway seed"]],0,0,0,"Dill, parsley, caraway. No vinegar or sour pickles."],
+["East Asian","sesame oil",[["Fresh ginger"],["Low-sodium soy sauce"],["Sesame seeds"]],0,0,0,"Ginger, a splash of soy, sesame seeds. No gochujang or chili."],
+["South Asian","olive oil",[["Ground turmeric"],["Ground cumin"],["Ground coriander"],["Fresh ginger"]],0,0,0,"Bloom mild spices with ginger. No chili, onion or garlic."]]};
+const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday"],K=["p","v","s","f"],L={p:"🏹 Protein",v:"🌿 Veggie",s:"🍞 Starch",f:"✨ Flavor"},QUEST=["The Hunt for the","The Siege of the","The Legend of the","The Curse of the","The Return of the"],FOE=["Golden","Crimson","Shadow","Emerald","Ancient","Enchanted"],D="⚀⚁⚂⚃⚄⚅";
+const $=i=>document.getElementById(i);
+let S={days:{},portions:1,norep:true,checked:{}},ref=null,ready=false,armed=0;
+const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
+const face=(k,i)=>BASE[k][i];
+const d6=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%6};
+function roll(k,day){const used=S.norep&&(k=="p"||k=="v")?DAYS.filter(x=>x!=day&&S.days[x]).map(x=>S.days[x][k]):[];let n;do n=d6();while(used.includes(n));return n}
+let busy=false,spin={},landed="";
+const full=r=>!!r&&K.every(k=>r[k]!=null);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function rollDie(day,k){let n,i=0;const old=S.days[day]?.[k];do n=roll(k,day);while(n==old&&++i<30);
+const key=day+k;if(!matchMedia("(prefers-reduced-motion:reduce)").matches){for(let t=0;t<9;t++){spin[key]=d6();render();await wait(55+t*9)}}
+delete spin[key];(S.days[day]=S.days[day]||{})[k]=n;landed=key;save();render();await wait(180);landed=""}
+async function run(list){if(busy)return;busy=true;$("all").disabled=true;for(const[day,k]of list)await rollDie(day,k);busy=false;$("all").disabled=false;render()}
+function meal(r){const p=face("p",r.p),v=face("v",r.v),s=face("s",r.s),f=face("f",r.f);
+let P=p[4]+v[4]+s[4]+f[3],F=p[5]+v[5]+s[5]+f[4],C=p[6]+v[6]+s[6]+f[5];
+const oil=Math.max(0,Math.round((20-F)/4.5*2)/2);F+=oil*4.5;return{p,v,s,f,oil,P,F:Math.round(F),C}}
+const save=()=>{try{localStorage.setItem("dice2",JSON.stringify(S))}catch(e){}
+if(ref)ref.set(JSON.parse(JSON.stringify(S))).catch(()=>$("status").textContent="Couldn't save to the shared week. Kept on this device only.")};
+function render(){
+$("norep").checked=S.norep;$("portions").value=S.portions;
+const days=$("days");days.textContent="";
+DAYS.forEach(day=>{const r=S.days[day]||{},c=el("div",null,"card"),t=el("div",null,"top");t.append(el("span",day));
+const b=el("button",full(r)?"Reroll quest":"Roll quest");b.disabled=!ready||busy;
+b.onclick=()=>{const miss=K.filter(k=>r[k]==null);if(!miss.length)S.days[day]={};run((miss.length?miss:K).map(k=>[day,k]))};t.append(b);c.append(t);
+const g=el("div",null,"dice");K.forEach(k=>{const key=day+k,s=spin[key],n=s??r[k],x=el("button",null,"die"+(s!=null?" spin":landed==key?" land":"")),w=el("span");
+w.append(el("small",L[k]),el("span",n==null?"Cast the die":face(k,n)[0]));x.append(el("b",n==null?"🎲":D[n]),w);x.disabled=!ready||busy;x.onclick=()=>run([[day,k]]);g.append(x)});c.append(g);
+if(full(r)&&!K.some(k=>spin[day+k]!=null)){const m=meal(r);c.append(el("p","“"+QUEST[DAYS.indexOf(day)]+" "+FOE[r.f]+" "+m.p[0]+"”"));c.lastChild.style.cssText="font-weight:600;color:var(--acc);margin:8px 0";
+const oil=m.oil?m.oil+" tsp "+m.f[1]:"no added oil";
+const pr=m.p[3]?m.p[1]+" "+m.p[2]+" "+m.p[0].toLowerCase():"2 eggs + 1 cup egg whites + ½ cup low-fat cottage cheese";
+c.append(el("p",pr+", "+m.v[1]+" "+m.v[2]+" "+m.v[0].toLowerCase()+", "+m.s[1]+" "+m.s[2]+" "+m.s[0].toLowerCase()+", "+oil+"."),el("p",m.f[6],"m"),el("p","About "+m.P+"g protein · "+m.F+"g fat · "+m.C+"g carbs","m"))}
+days.append(c)});
+list()}
+let shop=[];function list(){const n=S.portions,sum={},extra=new Set();
+const add=(i,a,u)=>{sum[i]=sum[i]||[0,u];sum[i][0]+=a*n};
+Object.values(S.days).filter(full).forEach(r=>{const m=meal(r);if(m.p[3])add(m.p[3],m.p[1],m.p[2]);else{add("Eggs",2,"");add("Liquid egg whites",1,"cups");add("Low-fat cottage cheese",.5,"cups")}
+add(m.v[3],m.v[1],m.v[2]);add(m.s[3],m.s[1],m.s[2]);m.f[2].forEach(x=>extra.add(x[0]));if(m.oil)extra.add(m.f[1]==="olive oil"?"Olive oil":"Toasted sesame oil")});
+const box=$("list");box.textContent="";
+const rows=Object.entries(sum).map(([i,[a,u]])=>[i,i+" — "+(Math.round(a*4)/4)+(u?" "+u.replace(" dry",""):"")]).concat([...extra].map(i=>[i,i+" (check pantry)"]));
+shop=rows;if(!rows.length)return box.append(el("p","Finish a night's four dice and the list fills in.","m"));
+rows.forEach(([key,text])=>{const l=el("label"),c=el("input"),s=el("span",text,S.checked[key]?"done":"");c.type="checkbox";c.checked=!!S.checked[key];c.disabled=!ready;
+c.onchange=()=>{S.checked[key]=c.checked;s.className=c.checked?"done":"";save()};l.append(c,s);box.append(l)})}
+$("copy").onclick=async()=>{const text=shop.filter(([k])=>!S.checked[k]).map(([,t])=>t).join("\n"),m=$("copied");
+if(!text){m.textContent="Nothing left to copy yet.";return}
+try{await navigator.clipboard.writeText(text);$("manual").hidden=true;m.textContent="Copied. In Reminders: open your list, tap an empty line, and Paste."}
+catch(e){const t=$("manual");t.hidden=false;t.value=text;t.focus();t.select();m.textContent="Press and hold the text below, then Select All and Copy."}};
+function faces(){const f=$("faces");f.textContent="";K.forEach(k=>{f.append(el("p",L[k]+": "+[0,1,2,3,4,5].map(i=>D[i]+" "+face(k,i)[0]).join(", "),"m"))})}
+$("all").onclick=()=>{const b=$("all");
+if(Object.keys(S.days).length&&!armed){b.textContent="Tap again to abandon this campaign";armed=setTimeout(()=>{armed=0;b.textContent="Begin the campaign"},4000);return}
+clearTimeout(armed);armed=0;b.textContent="Begin the campaign";if(busy)return;S.days={};S.checked={};save();run(DAYS.flatMap(d=>K.map(k=>[d,k])))};
+["norep"].forEach(i=>$(i).onchange=e=>{S[i]=e.target.checked;save();render();faces()});
+$("portions").onchange=e=>{S.portions=+e.target.value;save();list()};
+function start(data,msg){if(data)S=Object.assign(S,JSON.parse(JSON.stringify(data)));ready=true;$("status").textContent=msg;$("all").disabled=busy;
+["norep","portions"].forEach(i=>$(i).disabled=false);render();faces()}
+const local=()=>{try{return JSON.parse(localStorage.getItem("dice2"))}catch(e){return null}};
+["all","norep","portions"].forEach(i=>$(i).disabled=true);render();faces();
+(async()=>{const db=window.claude?.use?await window.claude.use("db"):null;
+if(!db)return start(local(),"Saving on this device only.");
+const doc=db.doc("plan/week2");
+const t=setTimeout(()=>{if(!ready)$("status").textContent="Still trying to load your saved week…"},10000);
+doc.onSnapshot(snap=>{if(!snap.exists&&snap.metadata?.fromCache)return;clearTimeout(t);ref=doc;start(snap.exists?snap.data():null,"Rolls save automatically.")},
+()=>{clearTimeout(t);ref=null;start(local(),"Couldn't load the saved week. Saving on this device only.")})})();
+</script></body></html>
