@@ -34,6 +34,9 @@ h1{color:var(--acc);text-shadow:none}
 button.p{background:var(--acc);color:var(--on);border:2px solid #c99a3b;box-shadow:0 2px 0 #3a0b0b}
 .die,.die:nth-child(n){background:#4a2c17;color:#fff6dc;border:2px solid #c99a3b}.die small{color:#f3d99a;opacity:1}.die b{background:#7a1616;color:#fff6dc}
 .m{font-size:.95rem}
+#show{width:100%;font-size:1.1rem}
+#sum{position:fixed;inset:0;z-index:5;overflow:auto;background:#efe2bd;padding:calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}#sum[hidden]{display:none}
+#sum h2{text-align:center;color:var(--acc);margin:0 0 6px}#rows{max-width:520px;margin:auto}#rows .card{margin:8px 0;padding:8px 10px;box-shadow:none}#close{display:block;margin:10px auto}
 </style></head><body><main>
 <h1>⚔️ Tavern Dinner Quest 🐉</h1>
 <p class="m">Five nights, four dice, one gentle stomach. Each feast aims for 55g protein, 20g fat, 50g carbs.</p>
@@ -41,8 +44,11 @@ button.p{background:var(--acc);color:var(--on);border:2px solid #c99a3b;box-shad
 <button class="p" id="all">Begin the campaign</button>
 <label><input type="checkbox" id="norep"> No repeat proteins/veggies</label>
 </div>
+<button id="undo" hidden>↩️ Bring back the last week</button>
 <p class="m" id="status" role="status">Unrolling your quest scroll…</p>
 <div id="days"></div>
+<button class="p" id="show">📸 Week at a glance</button>
+<div id="sum" hidden role="dialog" aria-label="Week at a glance"><h2>⚔️ This week's feasts</h2><div id="rows"></div><button id="close">Close</button></div>
 <h2>🎒 Adventurer's provisions</h2>
 <div class="bar"><span>Portions per dinner</span><select id="portions" aria-label="Portions per dinner"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
 <button class="p" id="copy">Copy list for Reminders</button>
@@ -73,7 +79,7 @@ f:[["Mexican","olive oil",[["Ground cumin"],["Dried oregano"],["Fresh cilantro"]
 ["South Asian","olive oil",[["Ground turmeric"],["Ground cumin"],["Ground coriander"],["Fresh ginger"]],0,0,0,"Bloom mild spices with ginger. No chili, onion or garlic."]]};
 const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday"],K=["p","v","s","f"],L={p:"🏹 Protein",v:"🌿 Veggie",s:"🍞 Starch",f:"✨ Flavor"},QUEST=["The Hunt for the","The Siege of the","The Legend of the","The Curse of the","The Return of the"],FOE=["Golden","Crimson","Shadow","Emerald","Ancient","Enchanted"],D="⚀⚁⚂⚃⚄⚅";
 const $=i=>document.getElementById(i);
-let S={days:{},portions:1,norep:true,checked:{}},ref=null,ready=false,armed=0;
+let S={days:{},portions:1,norep:true,checked:{}},ref=null,ready=false;
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
 const face=(k,i)=>BASE[k][i];
 const d6=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%6};
@@ -117,10 +123,14 @@ $("copy").onclick=async()=>{const text=shop.filter(([k])=>!S.checked[k]).map(([,
 if(!text){m.textContent="Nothing left to copy yet.";return}
 try{await navigator.clipboard.writeText(text);$("manual").hidden=true;m.textContent="Copied. In Reminders: open your list, tap an empty line, and Paste."}
 catch(e){const t=$("manual");t.hidden=false;t.value=text;t.focus();t.select();m.textContent="Press and hold the text below, then Select All and Copy."}};
+$("show").onclick=()=>{const box=$("rows");box.textContent="";DAYS.forEach(day=>{const r=S.days[day],c=el("div",null,"card");c.append(el("strong",day));
+if(full(r)){const m=meal(r);c.append(el("p",m.p[0]+" · "+m.v[0].replace("Seasonal: ","")+" · "+m.s[0]),el("p",m.f[0]+" flavors","m"))}else c.append(el("p","Not rolled yet","m"));box.append(c)});$("sum").hidden=false};
+$("close").onclick=()=>{$("sum").hidden=true};
 function faces(){const f=$("faces");f.textContent="";K.forEach(k=>{f.append(el("p",L[k]+": "+[0,1,2,3,4,5].map(i=>D[i]+" "+face(k,i)[0]).join(", "),"m"))})}
-$("all").onclick=()=>{const b=$("all");
-if(Object.keys(S.days).length&&!armed){b.textContent="Tap again to abandon this campaign";armed=setTimeout(()=>{armed=0;b.textContent="Begin the campaign"},4000);return}
-clearTimeout(armed);armed=0;b.textContent="Begin the campaign";if(busy)return;S.days={};S.checked={};save();run(DAYS.flatMap(d=>K.map(k=>[d,k])))};
+let prev=null;
+$("all").onclick=async()=>{if(busy)return;prev=Object.values(S.days).some(full)?JSON.stringify({days:S.days,checked:S.checked}):null;$("undo").hidden=true;
+S.days={};S.checked={};save();await run(DAYS.flatMap(d=>K.map(k=>[d,k])));$("undo").hidden=!prev};
+$("undo").onclick=()=>{if(busy||!prev)return;Object.assign(S,JSON.parse(prev));prev=null;$("undo").hidden=true;save();render()};
 ["norep"].forEach(i=>$(i).onchange=e=>{S[i]=e.target.checked;save();render();faces()});
 $("portions").onchange=e=>{S.portions=+e.target.value;save();list()};
 function start(data,msg){if(data)S=Object.assign(S,JSON.parse(JSON.stringify(data)));ready=true;$("status").textContent=msg;$("all").disabled=busy;
