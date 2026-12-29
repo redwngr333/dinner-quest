@@ -37,9 +37,14 @@ button.p{background:var(--acc);color:var(--on);border:2px solid #c99a3b;box-shad
 #show{width:100%;font-size:1.1rem}
 #sum{position:fixed;inset:0;z-index:5;overflow:auto;background:#efe2bd;padding:calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}#sum[hidden]{display:none}
 #sum h2{text-align:center;color:var(--acc);margin:0 0 6px}#rows{max-width:520px;margin:auto}#rows .card{margin:8px 0;padding:8px 10px;box-shadow:none}#close{display:block;margin:10px auto}
+#edit{position:fixed;inset:0;z-index:6;overflow:auto;background:#efe2bd;padding:calc(12px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom))}#edit[hidden]{display:none}
+#form{max-width:520px;margin:auto}#form label{display:block}#form input{display:block;width:100%;height:46px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+#faces button{display:block;width:100%;text-align:left;margin:4px 0}
+#custom{width:100%;margin-top:12px}.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.grid strong,.grid .wide{grid-column:1/-1}#form .grid input{padding:4px 8px;min-width:0}
+.savebar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;background:#efe2bd}
 </style></head><body><main>
 <h1>⚔️ Tavern Dinner Quest 🐉</h1>
-<p class="m">Five nights, four dice, one gentle stomach. Each feast aims for 55g protein, 20g fat, 50g carbs.</p>
+<p class="m">Five nights, four dice, one gentle stomach. Each feast aims for <span id="goal">55g protein, 20g fat, 50g carbs</span>.</p>
 <div class="bar">
 <button class="p" id="all">Begin the campaign</button>
 <label><input type="checkbox" id="norep"> No repeat proteins/veggies</label>
@@ -48,6 +53,9 @@ button.p{background:var(--acc);color:var(--on);border:2px solid #c99a3b;box-shad
 <p class="m" id="status" role="status">Unrolling your quest scroll…</p>
 <div id="days"></div>
 <button class="p" id="show">📸 Week at a glance</button>
+<div id="edit" hidden role="dialog" aria-label="Customize"><form id="form"><h2>⚙️ Customize</h2>
+<p class="m">For each food, enter an amount and the macros in that amount, from the label. The app scales protein and starch to your targets and uses oil for the rest of the fat. Veggies and flavors stay as entered.</p>
+<div id="fields"></div><div class="savebar"><button class="p">Save</button><button type="button" id="cancel">Cancel</button><button type="button" id="reset">Fill in originals</button></div></form></div>
 <div id="sum" hidden role="dialog" aria-label="Week at a glance"><h2>⚔️ This week's feasts</h2><div id="rows"></div><button id="close">Close</button></div>
 <h2>🎒 Adventurer's provisions</h2>
 <div class="bar"><span>Portions per dinner</span><select id="portions" aria-label="Portions per dinner"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
@@ -55,9 +63,9 @@ button.p{background:var(--acc);color:var(--on);border:2px solid #c99a3b;box-shad
 <p class="m" id="copied" role="status">Then in Reminders: open your list, tap an empty line, and Paste.</p>
 <textarea id="manual" hidden readonly aria-label="Grocery list to copy"></textarea>
 <div class="card" id="list"></div>
-<details><summary>📜 Tome of die faces</summary><div id="faces"></div></details>
+<button id="custom">⚙️ Customize targets and die faces</button>
 <details><summary>🧪 Healer's advice (reflux tips)</summary><ul class="m">
-<li>Finish dinner 3 hours before lying down. If 55g feels heavy, save part for later in the day or move some protein to lunch.</li>
+<li>Finish dinner 3 hours before lying down. If the protein feels heavy, save part for later in the day or move some protein to lunch.</li>
 <li>These recipes leave out tomato, citrus, vinegar, onion, garlic, chili and mint. Triggers vary, so drop anything that bothers you. Cabbage, broccoli and cauliflower can cause gas and bloating.</li>
 <li>Also worth pausing: coffee, alcohol, carbonation, chocolate and fried food.</li>
 <li>See a doctor for trouble swallowing, chest pain, vomiting, black stools, unplanned weight loss, or symptoms that persist after a couple of weeks. Chest pain that could be your heart is a 911 call.</li></ul></details>
@@ -81,7 +89,8 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday"],K=["p","v","s","
 const $=i=>document.getElementById(i);
 let S={days:{},portions:1,norep:true,checked:{}},ref=null,ready=false;
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
-const face=(k,i)=>BASE[k][i];
+function face(k,i){const b=BASE[k][i],c=S.custom?.[k+i];if(!c)return b;
+return k=="f"?[c.name,b[1],c.items.split(",").map(x=>x.trim()).filter(Boolean).map(x=>[x]),c.P,c.F,c.C,c.items]:[c.name,c.amount,c.unit,c.name,c.P,c.F,c.C]}
 const d6=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%6};
 function roll(k,day){const used=S.norep&&(k=="p"||k=="v")?DAYS.filter(x=>x!=day&&S.days[x]).map(x=>S.days[x][k]):[];let n;do n=d6();while(used.includes(n));return n}
 let busy=false,spin={},landed="";
@@ -91,9 +100,14 @@ async function rollDie(day,k){let n,i=0;const old=S.days[day]?.[k];do n=roll(k,d
 const key=day+k;if(!matchMedia("(prefers-reduced-motion:reduce)").matches){for(let t=0;t<9;t++){spin[key]=d6();render();await wait(55+t*9)}}
 delete spin[key];(S.days[day]=S.days[day]||{})[k]=n;landed=key;save();render();await wait(180);landed=""}
 async function run(list){if(busy)return;busy=true;$("all").disabled=true;for(const[day,k]of list)await rollDie(day,k);busy=false;$("all").disabled=false;render()}
-function meal(r){const p=face("p",r.p),v=face("v",r.v),s=face("s",r.s),f=face("f",r.f);
-let P=p[4]+v[4]+s[4]+f[3],F=p[5]+v[5]+s[5]+f[4],C=p[6]+v[6]+s[6]+f[5];
-const oil=Math.max(0,Math.round((20-F)/4.5*2)/2);F+=oil*4.5;return{p,v,s,f,oil,P,F:Math.round(F),C}}
+const target=()=>Object.assign({P:55,F:20,C:50},S.target);
+function meal(r){const p=face("p",r.p),v=face("v",r.v),s=face("s",r.s),f=face("f",r.f),T=target();
+const needP=T.P-v[4]-f[3],needC=T.C-v[6]-f[5],det=p[4]*s[6]-s[4]*p[6];
+let xp=det?(needP*s[6]-s[4]*needC)/det:-1,xs=det?(p[4]*needC-needP*p[6])/det:-1;
+if(!(xp>=0&&xs>=0)){xp=p[4]>0?Math.max(0,(needP)/p[4]):1;xs=s[6]>0?Math.max(0,(needC-xp*p[6])/s[6]):1}
+let P=xp*p[4]+v[4]+xs*s[4]+f[3],F=xp*p[5]+v[5]+xs*s[5]+f[4],C=xp*p[6]+v[6]+xs*s[6]+f[5];
+const oil=Math.max(0,Math.round((T.F-F)/4.5*2)/2);F+=oil*4.5;return{p,v,s,f,xp,xs,oil,P:Math.round(P),F:Math.round(F),C:Math.round(C)}}
+const tidy=(a,u)=>{u=u||"";if(/^cups?\b/.test(u)&&a<1)return Math.round(a*16)+" tbsp"+u.replace(/^cups?/,"");const step=/^oz/.test(u)?2:4;return Math.round(a*step)/step+(u?" "+u:"")};
 const save=()=>{try{localStorage.setItem("dice2",JSON.stringify(S))}catch(e){}
 if(ref)ref.set(JSON.parse(JSON.stringify(S))).catch(()=>$("status").textContent="Couldn't save to the shared week. Kept on this device only.")};
 function render(){
@@ -106,14 +120,14 @@ const g=el("div",null,"dice");K.forEach(k=>{const key=day+k,s=spin[key],n=s??r[k
 w.append(el("small",L[k]),el("span",n==null?"Cast the die":face(k,n)[0]));x.append(el("b",n==null?"🎲":D[n]),w);x.disabled=!ready||busy;x.onclick=()=>run([[day,k]]);g.append(x)});c.append(g);
 if(full(r)&&!K.some(k=>spin[day+k]!=null)){const m=meal(r);c.append(el("p","“"+QUEST[DAYS.indexOf(day)]+" "+FOE[r.f]+" "+m.p[0]+"”"));c.lastChild.style.cssText="font-weight:600;color:var(--acc);margin:8px 0";
 const oil=m.oil?m.oil+" tsp "+m.f[1]:"no added oil";
-const pr=m.p[3]?m.p[1]+" "+m.p[2]+" "+m.p[0].toLowerCase():"2 eggs + 1 cup egg whites + ½ cup low-fat cottage cheese";
-c.append(el("p",pr+", "+m.v[1]+" "+m.v[2]+" "+m.v[0].toLowerCase()+", "+m.s[1]+" "+m.s[2]+" "+m.s[0].toLowerCase()+", "+oil+"."),el("p",m.f[6],"m"),el("p","About "+m.P+"g protein · "+m.F+"g fat · "+m.C+"g carbs","m"))}
+const pr=m.p[3]?tidy(m.p[1]*m.xp,m.p[2])+" "+m.p[0].toLowerCase():"egg scramble ("+tidy(2*m.xp)+" eggs, "+tidy(m.xp,"cups")+" egg whites, "+tidy(.5*m.xp,"cups")+" cottage cheese)";
+c.append(el("p",pr+", "+tidy(m.v[1],m.v[2])+" "+m.v[0].toLowerCase()+", "+tidy(m.s[1]*m.xs,m.s[2])+" "+m.s[0].toLowerCase()+", "+oil+"."),el("p",m.f[6],"m"),el("p","About "+m.P+"g protein · "+m.F+"g fat · "+m.C+"g carbs","m"));const T=target(),warn=[];if(m.xp>2)warn.push("very large protein portion");if(m.xs>2)warn.push("very large starch portion");if(Math.abs(m.P-T.P)>5)warn.push("protein off target");if(Math.abs(m.C-T.C)>8)warn.push("carbs off target");if(m.F>T.F+4)warn.push("fat over target");if(warn.length)c.append(el("p","⚠️ "+warn.join(", "),"m"))}
 days.append(c)});
 list()}
 let shop=[];function list(){const n=S.portions,sum={},extra=new Set();
 const add=(i,a,u)=>{sum[i]=sum[i]||[0,u];sum[i][0]+=a*n};
-Object.values(S.days).filter(full).forEach(r=>{const m=meal(r);if(m.p[3])add(m.p[3],m.p[1],m.p[2]);else{add("Eggs",2,"");add("Liquid egg whites",1,"cups");add("Low-fat cottage cheese",.5,"cups")}
-add(m.v[3],m.v[1],m.v[2]);add(m.s[3],m.s[1],m.s[2]);m.f[2].forEach(x=>extra.add(x[0]));if(m.oil)extra.add(m.f[1]==="olive oil"?"Olive oil":"Toasted sesame oil")});
+Object.values(S.days).filter(full).forEach(r=>{const m=meal(r);if(m.p[3])add(m.p[3],m.p[1]*m.xp,m.p[2]);else{add("Eggs",2*m.xp,"");add("Liquid egg whites",m.xp,"cups");add("Low-fat cottage cheese",.5*m.xp,"cups")}
+add(m.v[3],m.v[1],m.v[2]);add(m.s[3],m.s[1]*m.xs,m.s[2]);m.f[2].forEach(x=>extra.add(x[0]));if(m.oil)extra.add(m.f[1]==="olive oil"?"Olive oil":"Toasted sesame oil")});
 const box=$("list");box.textContent="";
 const rows=Object.entries(sum).map(([i,[a,u]])=>[i,i+" — "+(Math.round(a*4)/4)+(u?" "+u.replace(" dry",""):"")]).concat([...extra].map(i=>[i,i+" (check pantry)"]));
 shop=rows;if(!rows.length)return box.append(el("p","Finish a night's four dice and the list fills in.","m"));
@@ -126,8 +140,23 @@ catch(e){const t=$("manual");t.hidden=false;t.value=text;t.focus();t.select();m.
 $("show").onclick=()=>{const box=$("rows");box.textContent="";DAYS.forEach(day=>{const r=S.days[day],c=el("div",null,"card");c.append(el("strong",day));
 if(full(r)){const m=meal(r);c.append(el("p",m.p[0]+" · "+m.v[0].replace("Seasonal: ","")+" · "+m.s[0]),el("p",m.f[0]+" flavors","m"))}else c.append(el("p","Not rolled yet","m"));box.append(c)});$("sum").hidden=false};
 $("close").onclick=()=>{$("sum").hidden=true};
-function faces(){const f=$("faces");f.textContent="";K.forEach(k=>{f.append(el("p",L[k]+": "+[0,1,2,3,4,5].map(i=>D[i]+" "+face(k,i)[0]).join(", "),"m"))})}
-let prev=null;
+function faces(){const T=target();$("goal").textContent=T.P+"g protein, "+T.F+"g fat, "+T.C+"g carbs"}
+const fields=k=>k=="f"?[["name","Name"],["items","Ingredients (commas)"],["P","Protein g"],["F","Fat g"],["C","Carbs g"]]:[["name","Name"],["amount","Amount"],["unit","Unit"],["P","Protein g"],["F","Fat g"],["C","Carbs g"]];
+const values=(k,x)=>k=="f"?{name:x[0],items:x[2].map(y=>y[0]).join(", "),P:x[3],F:x[4],C:x[5]}:{name:x[0],amount:x[1],unit:x[2],P:x[4],F:x[5],C:x[6]};
+let inputs={};
+function field(key,label,val,num){const l=el("label",label,num?"":"wide"),n=el("input");n.value=val;n.required=key.split(".")[1]!="items";
+if(num){n.type="number";n.min=0;n.step="any";n.inputMode="decimal"}inputs[key]=n;l.append(n);return l}
+function fill(T,pick){inputs={};const box=$("fields");box.textContent="";const g=el("div",null,"card grid");box.append(el("h3","🎯 Dinner targets"),g);
+[["P","Protein g"],["F","Fat g"],["C","Carbs g"]].forEach(([id,n])=>g.append(field("t."+id,n,T[id],true)));
+K.forEach(k=>{const d=el("details");d.append(el("summary",L[k]+" die"));[0,1,2,3,4,5].forEach(i=>{const c=el("div",null,"card grid"),x=values(k,pick(k,i));c.append(el("strong",D[i]));
+fields(k).forEach(([id,n])=>c.append(field(k+i+"."+id,n,x[id],["amount","P","F","C"].includes(id))));d.append(c)});box.append(d)})}
+const closeEdit=()=>{$("edit").hidden=true};
+$("custom").onclick=()=>{if(busy)return;fill(target(),face);$("edit").hidden=false;$("edit").scrollTop=0};
+$("form").onsubmit=e=>{e.preventDefault();const num=key=>+inputs[key].value,custom={};
+K.forEach(k=>[0,1,2,3,4,5].forEach(i=>{const v={},base=values(k,BASE[k][i]);let changed=false;fields(k).forEach(([id])=>{const raw=inputs[k+i+"."+id].value.trim();v[id]=["amount","P","F","C"].includes(id)?+raw:raw;if(String(v[id])!==String(base[id]))changed=true});if(changed&&v.name)custom[k+i]=v}));
+S.target={P:num("t.P"),F:num("t.F"),C:num("t.C")};S.custom=custom;S.checked={};closeEdit();save();render();faces()};
+$("form").addEventListener?.("invalid",e=>{const d=e.target.closest("details");if(d)d.open=true},true);
+$("cancel").onclick=closeEdit;$("reset").onclick=()=>fill({P:55,F:20,C:50},(k,i)=>BASE[k][i]);
 $("all").onclick=async()=>{if(busy)return;prev=Object.values(S.days).some(full)?JSON.stringify({days:S.days,checked:S.checked}):null;$("undo").hidden=true;
 S.days={};S.checked={};save();await run(DAYS.flatMap(d=>K.map(k=>[d,k])));$("undo").hidden=!prev};
 $("undo").onclick=()=>{if(busy||!prev)return;Object.assign(S,JSON.parse(prev));prev=null;$("undo").hidden=true;save();render()};
